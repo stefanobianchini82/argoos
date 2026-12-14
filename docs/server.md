@@ -110,7 +110,7 @@ Un agente in condizioni normali (intervallo 30 s) fa ~2 req/min, quindi la sogli
 | Servizio | Immagine | Porta esposta |
 |---|---|---|
 | `app` | PHP-FPM 8.3-alpine | — |
-| `nginx` | nginx:1.27-alpine | `8080:80` |
+| `nginx` | nginx:1.30-alpine | `8080:80` |
 | `mysql` | mysql:8.0 | `3306:3306` |
 | `redis` | redis:7-alpine | — |
 | `horizon` | PHP-FPM 8.3-alpine | — |

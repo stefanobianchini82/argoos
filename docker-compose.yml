@@ -33,7 +33,7 @@ services:
         condition: service_started
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.30-alpine
     container_name: argoos-nginx
     restart: unless-stopped
     volumes:
