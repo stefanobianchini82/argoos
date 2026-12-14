@@ -140,3 +140,95 @@ describe('Settings — testSlackNotification', function () {
             ->assertSet('slackTestStatus', 'error');
     });
 });
+
+describe('Settings — MCP token', function () {
+    it('generates a token, stores only its hash and shows it once', function () {
+        $component = Livewire::test(Settings::class)
+            ->call('generateMcpToken')
+            ->assertSee('Copy it now');
+
+        $token = $component->get('mcpNewToken');
+
+        expect($token)->toStartWith(\App\Services\McpToken::PREFIX)
+            ->and(Setting::get(Setting::MCP_TOKEN_HASH))->toBe(hash('sha256', $token))
+            ->and(Setting::get(Setting::MCP_TOKEN_HINT))->toBe(substr($token, -4))
+            ->and(Setting::where('value', $token)->exists())->toBeFalse();
+
+        // A fresh page load never shows the plaintext again.
+        Livewire::test(Settings::class)
+            ->assertSet('mcpNewToken', '')
+            ->assertDontSee($token)
+            ->assertSee('…' . substr($token, -4));
+    });
+
+    it('revokes the token', function () {
+        app(\App\Services\McpToken::class)->generate();
+
+        Livewire::test(Settings::class)
+            ->call('revokeMcpToken')
+            ->assertSee('Disabled');
+
+        expect(Setting::get(Setting::MCP_TOKEN_HASH))->toBeNull();
+    });
+
+    it('excludes MCP keys from export and ignores them on import', function () {
+        Setting::set(Setting::ALERT_EMAIL, 'ops@example.com');
+        app(\App\Services\McpToken::class)->generate();
+        $currentHash = Setting::get(Setting::MCP_TOKEN_HASH);
+
+        $export = Livewire::test(Settings::class)->call('export');
+        $exported = json_decode(base64_decode($export->effects['download']['content']), true);
+        expect($exported['settings'])->toHaveKey(Setting::ALERT_EMAIL)
+            ->and(array_keys($exported['settings']))->not->toContain(Setting::MCP_TOKEN_HASH);
+
+        $payload = json_encode([
+            'version'  => 1,
+            'settings' => [Setting::MCP_TOKEN_HASH => 'stale-hash', Setting::ALERT_EMAIL => 'new@example.com'],
+            'hosts'    => [],
+        ]);
+
+        Livewire::test(Settings::class)
+            ->set('importFile', \Illuminate\Http\UploadedFile::fake()->createWithContent('backup.json', $payload))
+            ->call('import')
+            ->assertSet('importError', '');
+
+        expect(Setting::get(Setting::MCP_TOKEN_HASH))->toBe($currentHash)
+            ->and(Setting::get(Setting::ALERT_EMAIL))->toBe('new@example.com');
+    });
+});
+
+describe('Settings — Livewire update endpoint', function () {
+    beforeEach(function () {
+        config(['dashboard.user' => 'admin', 'dashboard.password' => 'secret']);
+        $this->basicAuth = ['Authorization' => 'Basic '.base64_encode('admin:secret')];
+
+        $html = $this->get('/settings', $this->basicAuth)->assertOk()->getContent();
+
+        preg_match_all('/wire:snapshot="([^"]+)"/', $html, $m);
+        $this->snapshot = collect($m[1])
+            ->map(fn ($s) => html_entity_decode($s, ENT_QUOTES))
+            ->first(fn ($s) => (json_decode($s, true)['memo']['name'] ?? null) === 'settings');
+
+        expect($this->snapshot)->not->toBeNull();
+
+        $this->callAction = fn (array $headers) => $this->postJson(route('default-livewire.update'), [
+            'components' => [[
+                'snapshot' => $this->snapshot,
+                'updates'  => (object) [],
+                'calls'    => [['path' => '', 'method' => 'generateMcpToken', 'params' => []]],
+            ]],
+        ], ['X-Livewire' => '1', ...$headers]);
+    });
+
+    it('rejects component actions without dashboard basic auth', function () {
+        ($this->callAction)([])->assertUnauthorized();
+
+        expect(Setting::get(Setting::MCP_TOKEN_HASH))->toBeNull();
+    });
+
+    it('allows component actions with dashboard basic auth', function () {
+        ($this->callAction)($this->basicAuth)->assertOk();
+
+        expect(Setting::get(Setting::MCP_TOKEN_HASH))->not->toBeNull();
+    });
+});
