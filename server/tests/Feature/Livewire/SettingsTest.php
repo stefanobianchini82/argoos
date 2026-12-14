@@ -199,6 +199,9 @@ describe('Settings — MCP token', function () {
 
 describe('Settings — Livewire update endpoint', function () {
     beforeEach(function () {
+        // Full-page render hits @vite; CI has no built manifest.
+        $this->withoutVite();
+
         config(['dashboard.user' => 'admin', 'dashboard.password' => 'secret']);
         $this->basicAuth = ['Authorization' => 'Basic '.base64_encode('admin:secret')];
 
