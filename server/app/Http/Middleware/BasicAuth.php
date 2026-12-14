@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Closure;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -22,9 +23,12 @@ class BasicAuth
             !hash_equals($expectedUser, $user) ||
             !hash_equals($expectedPassword, $password)
         ) {
-            return response('Unauthorized', 401, [
+            // Thrown, not returned: Livewire re-applies this middleware on
+            // /livewire/update (persistent middleware) and ignores returned
+            // non-redirect responses, so only an exception stops the request.
+            throw new HttpResponseException(response('Unauthorized', 401, [
                 'WWW-Authenticate' => 'Basic realm="Argoos"',
-            ]);
+            ]));
         }
 
         return $next($request);

@@ -29,8 +29,8 @@ class GetContainers extends HostTool
             'collected_at' => $containers->first()?->collected_at?->toIso8601String(),
             'containers'   => $containers->map(fn (ContainerMetric $c) => [
                 'id'                 => $c->container_id,
-                'name'               => $c->container_name,
-                'image'              => $c->image,
+                'name'               => self::text($c->container_name),
+                'image'              => self::text($c->image),
                 'cpu_percent'        => $c->cpu_percent,
                 'memory_usage_bytes' => $c->memory_usage,
                 'memory_limit_bytes' => $c->memory_limit,

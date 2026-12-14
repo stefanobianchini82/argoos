@@ -39,8 +39,8 @@ class ListHosts extends HostTool
         $items = $hosts->map(fn (Host $host) => [
             ...$this->hostSummary($host),
             'ip'             => $host->ip,
-            'description'    => $host->description,
-            'tags'           => $host->tags->pluck('name')->values()->all(),
+            'description'    => self::text($host->description, 500),
+            'tags'           => $host->tags->pluck('name')->map(fn ($t) => self::text($t, 50))->values()->all(),
             'cpu_percent'    => $host->latestMetric?->cpu_usage,
             'ram_percent'    => $host->latestMetric?->ram_percentage,
             'disk_percent'   => $diskUsage[$host->id] ?? null,

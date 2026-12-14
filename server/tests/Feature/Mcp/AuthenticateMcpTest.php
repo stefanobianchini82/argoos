@@ -67,3 +67,15 @@ describe('MCP endpoint authentication', function () {
         ($this->callMcp)($token)->assertUnauthorized();
     });
 });
+
+describe('MCP endpoint rate limiting', function () {
+    it('throttles unauthenticated attempts too', function () {
+        app(McpToken::class)->generate();
+
+        foreach (range(1, 60) as $_) {
+            ($this->callMcp)('wrong')->assertUnauthorized();
+        }
+
+        ($this->callMcp)('wrong')->assertTooManyRequests();
+    });
+});

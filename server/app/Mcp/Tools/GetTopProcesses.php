@@ -39,7 +39,7 @@ class GetTopProcesses extends HostTool
             'collected_at' => $processes->first()?->collected_at?->toIso8601String(),
             'processes'    => $processes->map(fn (ProcessMemory $p) => [
                 'pid'           => $p->pid,
-                'name'          => $p->name,
+                'name'          => self::text($p->name),
                 'mem_rss_bytes' => $p->mem_rss,
                 'cpu_percent'   => $p->cpu_percent,
             ])->values()->all(),

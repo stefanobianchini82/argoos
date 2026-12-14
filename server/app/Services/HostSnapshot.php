@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Cache;
  */
 class HostSnapshot
 {
+    public const PROCESS_SORTS = ['mem_rss', 'cpu_percent'];
+
     public function latestPartitions(Host $host): Collection
     {
         $cutoff = now()->subMinutes(10);
@@ -36,6 +38,9 @@ class HostSnapshot
 
     public function latestProcesses(Host $host, string $sort = 'mem_rss', string $dir = 'desc', ?int $limit = null): Collection
     {
+        $sort = in_array($sort, self::PROCESS_SORTS, true) ? $sort : 'mem_rss';
+        $dir  = $dir === 'asc' ? 'asc' : 'desc';
+
         $maxAt = ProcessMemory::where('host_id', $host->id)->max('collected_at');
 
         if ($maxAt === null) {

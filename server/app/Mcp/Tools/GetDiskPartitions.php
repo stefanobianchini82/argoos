@@ -28,7 +28,7 @@ class GetDiskPartitions extends HostTool
             'host'         => $this->hostSummary($host),
             'collected_at' => $partitions->first()?->collected_at?->toIso8601String(),
             'partitions'   => $partitions->map(fn (DiskPartition $p) => [
-                'mount_point' => $p->mount_point,
+                'mount_point' => self::text($p->mount_point),
                 'total_bytes' => $p->total,
                 'used_bytes'  => $p->used,
                 'free_bytes'  => $p->free,

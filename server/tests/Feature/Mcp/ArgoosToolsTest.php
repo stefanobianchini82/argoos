@@ -98,6 +98,18 @@ describe('get-disk-partitions', function () {
 });
 
 describe('get-top-processes', function () {
+    it('truncates long free-text values coming from agents', function () {
+        ProcessMemory::create([
+            'host_id' => $this->web->id, 'pid' => 1, 'name' => str_repeat('A', 5000),
+            'mem_rss' => 100, 'cpu_percent' => 1.0, 'collected_at' => now(),
+        ]);
+
+        ArgoosServer::tool(GetTopProcesses::class, ['host' => 'web01'])
+            ->assertOk()
+            ->assertSee(str_repeat('A', 200).'...')
+            ->assertDontSee(str_repeat('A', 201));
+    });
+
     it('sorts and limits processes from the latest collection', function () {
         $at = now();
         foreach ([['nginx', 100, 1.0], ['mysqld', 900, 5.0], ['php-fpm', 500, 30.0]] as $i => [$name, $rss, $cpu]) {
@@ -164,5 +176,19 @@ describe('get-active-alerts', function () {
             ->assertStructuredContentPath('http_failing_count', 1)
             ->assertStructuredContentPath('http_checks_down.0.label', 'down')
             ->assertStructuredContentPath('http_checks_down.0.status_code', 503);
+    });
+
+    it('never exposes credentials or query strings of HTTP check URLs', function () {
+        $check = HttpCheck::create([
+            'host_id' => $this->web->id, 'label' => 'secret', 'url' => 'https://user:p4ss@api.test:8443/health?token=abc#frag',
+            'method' => 'GET', 'timeout_seconds' => 5, 'expected_status_code' => 200,
+            'channel' => 'email', 'channel_target' => 'ops@example.test', 'is_active' => true,
+        ]);
+        HttpCheckEvent::create(['http_check_id' => $check->id, 'is_up' => false, 'status_code' => 503, 'triggered_at' => now()]);
+
+        ArgoosServer::tool(GetActiveAlerts::class)
+            ->assertStructuredContentPath('http_checks_down.0.url', 'https://api.test:8443/health')
+            ->assertDontSee('p4ss')
+            ->assertDontSee('token=abc');
     });
 });

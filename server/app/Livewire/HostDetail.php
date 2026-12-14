@@ -11,6 +11,7 @@ use App\Services\HostSnapshot;
 use App\Services\MetricAggregator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class HostDetail extends Component
@@ -21,8 +22,10 @@ class HostDetail extends Component
 
     public string $range = '1h';
 
+    #[Locked]
     public string $procSort = 'mem_rss';
 
+    #[Locked]
     public string $procDir = 'desc';
 
     private static array $validRanges = ['1h', '6h', '24h', '7d'];

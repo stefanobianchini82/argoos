@@ -196,3 +196,39 @@ describe('Settings — MCP token', function () {
             ->and(Setting::get(Setting::ALERT_EMAIL))->toBe('new@example.com');
     });
 });
+
+describe('Settings — Livewire update endpoint', function () {
+    beforeEach(function () {
+        config(['dashboard.user' => 'admin', 'dashboard.password' => 'secret']);
+        $this->basicAuth = ['Authorization' => 'Basic '.base64_encode('admin:secret')];
+
+        $html = $this->get('/settings', $this->basicAuth)->assertOk()->getContent();
+
+        preg_match_all('/wire:snapshot="([^"]+)"/', $html, $m);
+        $this->snapshot = collect($m[1])
+            ->map(fn ($s) => html_entity_decode($s, ENT_QUOTES))
+            ->first(fn ($s) => (json_decode($s, true)['memo']['name'] ?? null) === 'settings');
+
+        expect($this->snapshot)->not->toBeNull();
+
+        $this->callAction = fn (array $headers) => $this->postJson(route('default-livewire.update'), [
+            'components' => [[
+                'snapshot' => $this->snapshot,
+                'updates'  => (object) [],
+                'calls'    => [['path' => '', 'method' => 'generateMcpToken', 'params' => []]],
+            ]],
+        ], ['X-Livewire' => '1', ...$headers]);
+    });
+
+    it('rejects component actions without dashboard basic auth', function () {
+        ($this->callAction)([])->assertUnauthorized();
+
+        expect(Setting::get(Setting::MCP_TOKEN_HASH))->toBeNull();
+    });
+
+    it('allows component actions with dashboard basic auth', function () {
+        ($this->callAction)($this->basicAuth)->assertOk();
+
+        expect(Setting::get(Setting::MCP_TOKEN_HASH))->not->toBeNull();
+    });
+});

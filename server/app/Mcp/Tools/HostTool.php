@@ -5,6 +5,7 @@ namespace App\Mcp\Tools;
 use App\Models\Host;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Support\Str;
 use Laravel\Mcp\Server\Tool;
 
 /**
@@ -47,10 +48,40 @@ abstract class HostTool extends Tool
     {
         return [
             'id'           => $host->id,
-            'label'        => $host->label,
+            'label'        => self::text($host->label),
             'online'       => $host->isOnline(),
             'last_seen_at' => $host->last_seen_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * Free-text values come from agents or users and are passed to an LLM:
+     * cap their length to limit prompt-injection payloads.
+     */
+    protected static function text(?string $value, int $max = 200): ?string
+    {
+        return $value === null ? null : Str::limit($value, $max);
+    }
+
+    /**
+     * Strip credentials (user:pass@), query string and fragment from a URL,
+     * so secrets embedded in monitored URLs never reach the MCP client.
+     */
+    protected static function redactUrl(?string $url): ?string
+    {
+        if ($url === null) {
+            return null;
+        }
+
+        $parts = parse_url($url);
+        if ($parts === false || ! isset($parts['host'])) {
+            return '[redacted]';
+        }
+
+        return (isset($parts['scheme']) ? $parts['scheme'].'://' : '')
+            .$parts['host']
+            .(isset($parts['port']) ? ':'.$parts['port'] : '')
+            .($parts['path'] ?? '');
     }
 
     protected static function percent(int|float|null $part, int|float|null $total): ?float

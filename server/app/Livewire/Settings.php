@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Services\McpToken;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -35,6 +36,7 @@ class Settings extends Component
     public string $slackTestStatus     = '';
     public string $slackTestMessage    = '';
 
+    #[Locked]
     public string $mcpNewToken = '';
 
     public mixed  $importFile   = null;

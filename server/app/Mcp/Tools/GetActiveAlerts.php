@@ -33,7 +33,7 @@ class GetActiveAlerts extends HostTool
             ->orderByDesc('triggered_at')
             ->get()
             ->map(fn (AlertEvent $e) => [
-                'host'         => $e->alertRule?->host?->label,
+                'host'         => self::text($e->alertRule?->host?->label),
                 'host_id'      => $e->alertRule?->host_id,
                 'metric'       => $e->alertRule?->metric,
                 'metric_label' => AlertRule::METRICS[$e->alertRule?->metric] ?? null,
@@ -48,10 +48,10 @@ class GetActiveAlerts extends HostTool
             ->whereHas('openEvent')
             ->get()
             ->map(fn (HttpCheck $c) => [
-                'host'         => $c->host?->label,
+                'host'         => self::text($c->host?->label),
                 'host_id'      => $c->host_id,
-                'label'        => $c->label,
-                'url'          => $c->url,
+                'label'        => self::text($c->label),
+                'url'          => self::redactUrl($c->url),
                 'status_code'  => $c->openEvent?->status_code,
                 'triggered_at' => $c->openEvent?->triggered_at?->toIso8601String(),
             ])->values()->all();

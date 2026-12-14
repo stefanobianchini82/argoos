@@ -4,4 +4,4 @@ use App\Mcp\Servers\ArgoosServer;
 use Laravel\Mcp\Facades\Mcp;
 
 Mcp::web('/mcp', ArgoosServer::class)
-    ->middleware(['auth.mcp', 'throttle:60,1']);
+    ->middleware(['throttle:60,1', 'auth.mcp']);
